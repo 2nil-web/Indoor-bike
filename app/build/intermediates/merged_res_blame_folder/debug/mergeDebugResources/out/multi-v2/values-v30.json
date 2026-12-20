@@ -1,0 +1,19 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.example.toputuredashboard.app-mergeDebugResources-31:/values-v30/values-v30.xml",
+            "map": [
+                {
+                    "source": "C:\\Users\\dplal\\.gradle\\caches\\9.6.0\\transforms\\d25fb8eed881a0096d3e4f74d33544bc\\transformed\\material3-release\\res\\values-v30\\values-v30.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "72",
+                        "endOffsets": "123"
+                    }
+                }
+            ]
+        }
+    ]
+}

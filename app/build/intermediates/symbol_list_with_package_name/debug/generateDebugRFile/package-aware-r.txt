@@ -1,0 +1,4 @@
+com.example.toputuredashboard
+drawable indoor_bike
+string app_name
+style Theme_ToputureDashboard

@@ -3,6 +3,7 @@ package com.example.toputuredashboard
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -15,22 +16,33 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,8 +50,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.util.Locale
@@ -47,9 +65,12 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Garde l'écran allumé tant que l'activité est visible.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
-            MaterialTheme {
-                DashboardScreen()
+            var fontSettings by remember { mutableStateOf(FontSettings()) }
+            MaterialTheme(typography = fontSettings.toTypography()) {
+                DashboardScreen(fontSettings = fontSettings, onFontSettingsChange = { fontSettings = it })
             }
         }
     }
@@ -62,8 +83,67 @@ private val requiredPermissions: Array<String>
         arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
     }
 
+private enum class FontFamilyOption(val label: String, val family: FontFamily) {
+    DEFAULT("Défaut", FontFamily.Default),
+    SANS_SERIF("Sans Serif", FontFamily.SansSerif),
+    SERIF("Serif", FontFamily.Serif),
+    MONOSPACE("Monospace", FontFamily.Monospace),
+    CURSIVE("Cursive", FontFamily.Cursive),
+}
+
+private enum class CharacterSetOption(val label: String, val sample: String) {
+    LATIN("Latin (défaut)", "Aa Bb 0123 éàç"),
+    LATIN_EXTENDED("Latin étendu", "Ā Ć Ł Œ Š Ž ß"),
+    CYRILLIC("Cyrillique", "Аа Бб Вв 0123"),
+    GREEK("Grec", "Αα Ββ Γγ 0123"),
+}
+
+private data class FontSettings(
+    val family: FontFamilyOption = FontFamilyOption.DEFAULT,
+    val bodySizeSp: Float = 16f,
+    val bold: Boolean = false,
+    val italic: Boolean = false,
+    val underline: Boolean = false,
+    val characterSet: CharacterSetOption = CharacterSetOption.LATIN,
+) {
+    fun toTypography(): Typography {
+        val base = Typography()
+        val weight = if (bold) FontWeight.Bold else FontWeight.Normal
+        val style = if (italic) FontStyle.Italic else FontStyle.Normal
+        val decoration = if (underline) TextDecoration.Underline else TextDecoration.None
+
+        fun TextStyle.applyAll(scale: Float = 1f): TextStyle = copy(
+            fontFamily = family.family,
+            fontSize = (bodySizeSp * scale).sp,
+            lineHeight = (bodySizeSp * scale * 1.25f).sp,
+            fontWeight = weight,
+            fontStyle = style,
+            textDecoration = decoration,
+        )
+
+        // Les styles conservent une hiérarchie de tailles relative, pilotée par bodySizeSp.
+        return Typography(
+            headlineMedium = base.headlineMedium.applyAll(1.75f),
+            headlineSmall = base.headlineSmall.applyAll(1.5f),
+            titleLarge = base.titleLarge.applyAll(1.35f),
+            titleMedium = base.titleMedium.applyAll(1.1f),
+            titleSmall = base.titleSmall.applyAll(0.95f),
+            bodyLarge = base.bodyLarge.applyAll(1.05f),
+            bodyMedium = base.bodyMedium.applyAll(1f),
+            bodySmall = base.bodySmall.applyAll(0.85f),
+            labelLarge = base.labelLarge.applyAll(0.9f),
+            labelMedium = base.labelMedium.applyAll(0.8f),
+            labelSmall = base.labelSmall.applyAll(0.75f),
+        )
+    }
+}
+
 @Composable
-fun DashboardScreen(vm: DashboardViewModel = viewModel()) {
+private fun DashboardScreen(
+    vm: DashboardViewModel = viewModel(),
+    fontSettings: FontSettings,
+    onFontSettingsChange: (FontSettings) -> Unit,
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     val devices by vm.devices.collectAsStateWithLifecycle()
     val metrics by vm.metrics.collectAsStateWithLifecycle()
@@ -92,10 +172,15 @@ fun DashboardScreen(vm: DashboardViewModel = viewModel()) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val tabs = listOf("Tableau de bord", "Contrôles")
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
         TabRow(selectedTabIndex = tab) {
             tabs.forEachIndexed { index, title ->
-                Tab(selected = tab == index, onClick = { tab = index }, text = { Text(title) })
+                Tab(
+                    selected = tab == index,
+                    onClick = { tab = index },
+                    modifier = Modifier.heightIn(min = 56.dp),
+                    text = { Text(title, modifier = Modifier.padding(vertical = 10.dp)) },
+                )
             }
         }
         when (tab) {
@@ -104,6 +189,8 @@ fun DashboardScreen(vm: DashboardViewModel = viewModel()) {
                 state = state,
                 devices = devices,
                 targets = targets,
+                fontSettings = fontSettings,
+                onFontSettingsChange = onFontSettingsChange,
                 onScan = {
                     if (vm.hasPermissions()) vm.startScan() else permissionLauncher.launch(requiredPermissions)
                 },
@@ -208,11 +295,14 @@ private fun DashboardTab(state: BtState, metrics: ComputedMetrics) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ControlsTab(
     state: BtState,
     devices: List<DeviceInfo>,
     targets: Targets,
+    fontSettings: FontSettings,
+    onFontSettingsChange: (FontSettings) -> Unit,
     onScan: () -> Unit,
     onDisconnect: () -> Unit,
     onConnect: (DeviceInfo) -> Unit,
@@ -333,6 +423,94 @@ private fun ControlsTab(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+        }
+
+        item {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Police d'affichage", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Ces réglages s'appliquent au tableau de bord et aux contrôles.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    var familyExpanded by remember { mutableStateOf(false) }
+                    ExposedDropdownMenuBox(expanded = familyExpanded, onExpandedChange = { familyExpanded = !familyExpanded }) {
+                        OutlinedTextField(
+                            value = fontSettings.family.label,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Famille de police") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = familyExpanded) },
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(expanded = familyExpanded, onDismissRequest = { familyExpanded = false }) {
+                            FontFamilyOption.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.label) },
+                                    onClick = {
+                                        onFontSettingsChange(fontSettings.copy(family = option))
+                                        familyExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Text("Taille de base : ${fontSettings.bodySizeSp.toInt()} sp")
+                    Slider(
+                        value = fontSettings.bodySizeSp,
+                        onValueChange = { onFontSettingsChange(fontSettings.copy(bodySizeSp = it)) },
+                        valueRange = 12f..28f,
+                        steps = 15,
+                    )
+
+                    var charsetExpanded by remember { mutableStateOf(false) }
+                    ExposedDropdownMenuBox(expanded = charsetExpanded, onExpandedChange = { charsetExpanded = !charsetExpanded }) {
+                        OutlinedTextField(
+                            value = fontSettings.characterSet.label,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Jeu de caractères (aperçu)") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = charsetExpanded) },
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(expanded = charsetExpanded, onDismissRequest = { charsetExpanded = false }) {
+                            CharacterSetOption.entries.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.label) },
+                                    onClick = {
+                                        onFontSettingsChange(fontSettings.copy(characterSet = option))
+                                        charsetExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        "Aperçu : ${fontSettings.characterSet.sample}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    Text("Format", style = MaterialTheme.typography.titleSmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = fontSettings.bold, onCheckedChange = { onFontSettingsChange(fontSettings.copy(bold = it)) })
+                        Text("Gras")
+                        Spacer(Modifier.padding(horizontal = 8.dp))
+                        Checkbox(checked = fontSettings.italic, onCheckedChange = { onFontSettingsChange(fontSettings.copy(italic = it)) })
+                        Text("Italique")
+                        Spacer(Modifier.padding(horizontal = 8.dp))
+                        Checkbox(checked = fontSettings.underline, onCheckedChange = { onFontSettingsChange(fontSettings.copy(underline = it)) })
+                        Text("Souligné")
+                    }
+
+                    OutlinedButton(onClick = { onFontSettingsChange(FontSettings()) }) {
+                        Text("Réinitialiser la police")
+                    }
                 }
             }
         }
